@@ -78,7 +78,7 @@
 
 ```mermaid
 flowchart LR
-    Client[Swagger или Postman] --> Security[Проверка JWT и ролей]
+    Client[HTTP-запрос] --> Security[Проверка JWT и ролей]
     Security --> API[REST-контроллеры]
     API --> Services[Сервисы с логикой работы учебной платформы]
     Services --> Access[Проверка владельца курса и записи на курс]
@@ -337,6 +337,8 @@ PostgreSQL сохраняет данные в своём Docker-томе. Ост
 
 <br>
 Связь Course и Tag реализована через ManyToMany и промежуточную таблицу course_tags. Enrollment представляет связь студентов и курсов с дополнительными данными о записи. В Quiz и CourseModule также используется связь один к одному.
+
+<br>
 
 ```mermaid
 erDiagram
