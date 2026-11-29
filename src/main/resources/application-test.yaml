@@ -1,0 +1,16 @@
+# Тесты используют отдельную базу. В compose здесь указывается PostgreSQL, локально используется H2.
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:h2:mem:learning_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE}
+    username: ${TEST_DB_USER:sa}
+    password: ${TEST_DB_PASSWORD:}
+  jpa:
+    properties:
+      hibernate:
+        generate_statistics: true
+app:
+  demo:
+    enabled: false
+logging:
+  level:
+    org.hibernate.stat: WARN

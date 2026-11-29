@@ -1,0 +1,70 @@
+name: learning-platform
+x-restrictions: &restrictions
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+services:
+  # Данные приложения сохраняются в томе, тесты используют отдельную базу того же PostgreSQL.
+  postgres:
+    <<: *restrictions
+    image: postgres:18.7-bookworm@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+    user: '999:999'
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      APP_DB_PASSWORD: learningpassword
+    volumes:
+      - database:/var/lib/postgresql
+      - ./docker/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=16m,uid=999,gid=999,mode=0770
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U learning -d learning']
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    mem_limit: 512m
+  # Повторяем Java-тесты на PostgreSQL перед открытием доступа к приложению.
+  integration-tests:
+    <<: *restrictions
+    build:
+      context: .
+      target: integration-tests
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TEST_DB_URL: jdbc:postgresql://postgres:5432/learning_test
+      TEST_DB_USER: learning
+      TEST_DB_PASSWORD: learningpassword
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+      - /workspace/target:size=192m,uid=10001,gid=10001,mode=0770
+      - /opt/m2/.locks:size=16m,uid=10001,gid=10001,mode=0770
+    mem_limit: 1g
+  # Приложение запускается после успешных тестов и само загружает демонстрационные данные.
+  application:
+    <<: *restrictions
+    build:
+      context: .
+      target: application
+    depends_on:
+      postgres:
+        condition: service_healthy
+      integration-tests:
+        condition: service_completed_successfully
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/learning
+      DB_USER: learning
+      DB_PASSWORD: learningpassword
+    ports:
+      - '127.0.0.1:8080:8080'
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    mem_limit: 768m
+volumes:
+  database:
